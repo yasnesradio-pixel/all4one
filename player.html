@@ -7,7 +7,15 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&display=swap" rel="stylesheet">
-<style>body{margin:0;background:#0b0f1a}</style>
+<style>
+body{margin:0;background:#0b0f1a}
+/* thin orange scrollbars (page) */
+@supports not selector(::-webkit-scrollbar){html{scrollbar-width:thin;scrollbar-color:#F28C28 #0b0f1a}}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:#0b0f1a}
+::-webkit-scrollbar-thumb{background:#F28C28;border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:#ff9d45}
+</style>
 </head>
 <body>
 <div id="all4one-widget"></div>
@@ -21,7 +29,7 @@
   ];
   var SHOW_NAME = "ALL 4 ONE";
   var SHOW_SOURCE = false;   // true = small line under the list showing the number of episodes
-  var ACCENT = "#F28C28";    // brand orange (buttons, current episode)
+  var ACCENT = "#F28C28";    // brand orange (buttons, current episode, scrollbars)
   var MAX_EPISODES = 3;      // episodes listed at first (0 = all of them, with search)
   var MORE_STEP = 10;        // episodes added each time "Show more" is clicked
   var COVER_EFFECT = "fade";  // when the cover changes: "fade", "slide" or "none"
@@ -39,6 +47,11 @@
     '<style>' +
     ':host{display:block}' +
     '*{box-sizing:border-box}' +
+    '@supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:' + ACCENT + ' transparent}}' +
+    '::-webkit-scrollbar{width:6px;height:6px}' +
+    '::-webkit-scrollbar-track{background:transparent}' +
+    '::-webkit-scrollbar-thumb{background:' + ACCENT + ';border-radius:3px}' +
+    '::-webkit-scrollbar-thumb:hover{background:' + ACCENT_H + '}' +
     '.w{background:' + C.bg + ';color:' + C.text + ';font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:4px}' +
     '.player{display:flex;gap:18px;flex-wrap:wrap;background:' + C.card + ';border:1px solid ' + C.line + ';border-radius:10px;padding:18px}' +
     '.cover{width:150px;height:150px;border-radius:0;object-fit:cover;background:' + C.line + ';flex:none;transition:opacity .3s ease,transform .3s ease}' +
@@ -52,9 +65,8 @@
     '.bar span{color:' + C.muted + ';font-size:12px;min-width:42px;font-variant-numeric:tabular-nums}' +
     'input[type=range]{flex:1;accent-color:' + ACCENT + ';height:24px}' +
     '.ctl{display:flex;align-items:center;gap:10px;flex-wrap:wrap}' +
-    'button,select,.dl{font-family:' + HEAD + ';font-weight:600;letter-spacing:1px;text-transform:uppercase;font-size:14px;line-height:1.2;color:' + ACCENT + ';background:transparent;border:2px solid ' + ACCENT + ';border-radius:4px;padding:8px 16px;cursor:pointer;text-decoration:none;transition:background .2s ease,color .2s ease,border-color .2s ease}' +
+    'button,.dl{font-family:' + HEAD + ';font-weight:600;letter-spacing:1px;text-transform:uppercase;font-size:14px;line-height:1.2;color:' + ACCENT + ';background:transparent;border:2px solid ' + ACCENT + ';border-radius:4px;padding:8px 16px;cursor:pointer;text-decoration:none;transition:background .2s ease,color .2s ease,border-color .2s ease}' +
     'button:hover,.dl:hover{background:' + ACCENT + ';color:' + C.bg + '}' +
-    'select option{background:' + C.bg + ';color:' + C.text + '}' +
     '#play{background:' + ACCENT + ';color:' + C.bg + ';min-width:120px}' +
     '#play:hover{background:' + ACCENT_H + ';border-color:' + ACCENT_H + '}' +
     '.sp{flex:1}' +
@@ -84,10 +96,7 @@
     '<p class="title" id="title">Loading…</p>' +
     '<div class="bar"><span id="cur">0:00</span><input type="range" id="seek" min="0" max="1000" value="0"><span id="dur">0:00</span></div>' +
     '<div class="ctl">' +
-    '<button id="back" title="Back 15 seconds">↺ 15</button>' +
     '<button id="play" title="Play / Pause">▶ Play</button>' +
-    '<button id="fwd" title="Forward 30 seconds">30 ↻</button>' +
-    '<select id="speed" title="Speed"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>' +
     '<span class="sp"></span>' +
     '<a class="dl" id="dl" href="#" target="_blank" rel="noopener" download>⬇ Download</a>' +
     '</div></div></div>' +
@@ -142,7 +151,6 @@
     if (i === current && audio.src) { if (audio.paused) audio.play(); else audio.pause(); return; }
     current = i;
     audio.src = ep.url;
-    audio.playbackRate = parseFloat($("speed").value);
     $("title").textContent = ep.title;
     setCover(ep.img || defaultCover);
     $("dl").href = ep.url;
@@ -228,9 +236,6 @@
     if (current < 0 && eps.length) select(0, true);
     else if (audio.paused) audio.play(); else audio.pause();
   };
-  $("back").onclick = function () { audio.currentTime = Math.max(0, audio.currentTime - 15); };
-  $("fwd").onclick = function () { audio.currentTime = Math.min(audio.duration || 1e9, audio.currentTime + 30); };
-  $("speed").onchange = function () { audio.playbackRate = parseFloat(this.value); };
   $("seek").oninput = function () {
     if (audio.duration) audio.currentTime = audio.duration * this.value / 1000;
   };
