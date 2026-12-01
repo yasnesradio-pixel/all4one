@@ -30,7 +30,7 @@ body{margin:0;background:#0b0f1a}
   var SHOW_NAME = "ALL 4 ONE";
   var SHOW_SOURCE = false;   // true = small line under the list showing the number of episodes
   var ACCENT = "#F28C28";    // brand orange (buttons, current episode, scrollbars)
-  var MAX_EPISODES = 3;      // episodes listed at first (0 = all of them, with search)
+  var MAX_EPISODES = 5;      // episodes listed at first (0 = all of them, with search)
   var MORE_STEP = 10;        // episodes added each time "Show more" is clicked
   var COVER_EFFECT = "fade";  // when the cover changes: "fade", "slide" or "none"
   var FIRST = MAX_EPISODES > 0 ? MAX_EPISODES : 25;
@@ -276,9 +276,12 @@ body{margin:0;background:#0b0f1a}
         url: enc.getAttribute("url"),
         img: im ? im.getAttribute("href") : "",
         num: m ? parseInt(m[1], 10) : (parseInt(tag(items[i], "itunes:episode"), 10) || 0),
+        ts: isNaN(dt) ? 0 : dt.getTime(),
         date: isNaN(dt) ? "" : dt.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
       });
     }
+    // newest first: by publication date, then by episode number
+    out.sort(function (a, b) { return (b.ts || 0) - (a.ts || 0) || b.num - a.num; });
     return { eps: out, cover: img ? img.getAttribute("href") : "" };
   }
 
@@ -297,7 +300,7 @@ body{margin:0;background:#0b0f1a}
         $("cover").src = defaultCover;
         if (SHOW_SOURCE) $("src").textContent = eps.length + " episodes";
         view = eps.slice();
-        opened = { 0: true };
+        opened = {};   // no episode unfolded at start
         render(true);
       })
       .catch(function (e) {
