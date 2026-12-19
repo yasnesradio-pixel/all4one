@@ -30,9 +30,11 @@ body{margin:0;background:#0b0f1a}
   var SHOW_NAME = "ALL 4 ONE";
   var SHOW_SOURCE = false;   // true = small line under the list showing the number of episodes
   var ACCENT = "#F28C28";    // brand orange (buttons, current episode, scrollbars)
-  var MAX_EPISODES = 5;      // episodes listed at first (0 = all of them, with search)
+  var MAX_EPISODES = 3;      // episodes listed at first (0 = all of them, with search)
   var MORE_STEP = 10;        // episodes added each time "Show more" is clicked
   var COVER_EFFECT = "fade";  // when the cover changes: "fade", "slide" or "none"
+  var SHARE_LINK = "feed";     // link shared for each episode: "feed" = the link given by Podcloud for the episode, "podcloud" = its Podcloud page
+  var SHOW_URL = "https://all4one.lepodcast.fr/";   // link shared when an episode has no page of its own
   var FIRST = MAX_EPISODES > 0 ? MAX_EPISODES : 25;
   var STEP = MAX_EPISODES > 0 ? MORE_STEP : 25;
   // ------------------
@@ -75,13 +77,14 @@ body{margin:0;background:#0b0f1a}
     'li{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:11px 8px;border-bottom:1px solid ' + C.line + ';cursor:pointer;border-radius:8px}' +
     'li:hover{background:' + C.card + '}' +
     'li.on .t{color:' + ACCENT + ';font-weight:700}' +
-    '.tl{flex-basis:100%;white-space:pre-wrap;color:' + C.muted + ';font-size:13px;line-height:1.5;padding:8px 0 6px 118px;max-height:340px;overflow:auto;cursor:text;animation:tlin .3s ease}' +
+    '.tl{flex-basis:100%;white-space:pre-wrap;color:' + C.muted + ';font-size:13px;line-height:1.5;padding:8px 0 6px 118px;cursor:text;animation:tlin .3s ease}' +
     '@media(max-width:560px){.tl{padding-left:0}}' +
     '@keyframes tlin{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}' +
     '.th{width:48px;height:48px;object-fit:cover;border-radius:0;flex:none;background:' + C.line + '}' +
     '.n{font-family:' + HEAD + ';font-weight:600;color:' + ACCENT + ';min-width:46px}' +
     '.t{flex:1}' +
-    '.arw{padding:6px 9px;line-height:0}' +
+    '.arw,.shr{padding:6px 9px;line-height:0}' +
+    '.shr.done{line-height:1.2;font-size:12px;padding:6px 10px}' +
     '.arw svg{transition:transform .2s ease}' +
     'li.open .arw svg{transform:rotate(180deg)}' +
     '.d{color:' + C.muted + ';font-size:12px;white-space:nowrap;min-width:92px;text-align:right}' +
@@ -122,6 +125,49 @@ body{margin:0;background:#0b0f1a}
   function tag(node, name) {
     var e = node.getElementsByTagName(name)[0];
     return e ? e.textContent : "";
+  }
+
+  var SHARE_ICON = '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="11" cy="2.8" r="1.8" fill="currentColor"/><circle cx="3" cy="7" r="1.8" fill="currentColor"/><circle cx="11" cy="11.2" r="1.8" fill="currentColor"/><path d="M4.6 6.2L9.4 3.6M4.6 7.8l4.8 2.6" stroke="currentColor" stroke-width="1.4" fill="none"/></svg>';
+
+  function shareUrl(ep) {
+    if (SHARE_LINK === "feed" && ep.link) return ep.link;
+    var m = ep.url.match(/^https?:\/\/stats\.podcloud\.fr\/([^\/]+)\/([^\/]+)\//);
+    if (m) return "https://" + m[1] + ".lepodcast.fr/" + m[2];
+    return ep.link || SHOW_URL;
+  }
+
+  function copyText(text, done) {
+    function fallback() {
+      var ta = document.createElement("textarea");
+      ta.value = text; ta.setAttribute("readonly", "");
+      ta.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+      document.body.appendChild(ta); ta.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) {}
+      document.body.removeChild(ta);
+      done(ok);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText)
+      navigator.clipboard.writeText(text).then(function () { done(true); }, fallback);
+    else fallback();
+  }
+
+  function flash(btn, msg) {
+    btn.classList.add("done");
+    btn.textContent = msg;
+    clearTimeout(btn._t);
+    btn._t = setTimeout(function () { btn.classList.remove("done"); btn.innerHTML = SHARE_ICON; }, 1800);
+  }
+
+  function shareEp(ep, btn) {
+    var url = shareUrl(ep);
+    var copy = function () { copyText(url, function (ok) { flash(btn, ok ? "Link copied" : "Copy failed"); }); };
+    if (navigator.share) {
+      navigator.share({ title: ep.title, text: ep.title, url: url }).catch(function (e) {
+        if (e && e.name === "AbortError") return;   // the person closed the share sheet
+        copy();
+      });
+    } else copy();
   }
 
   var coverTimer = 0;
@@ -207,6 +253,13 @@ body{margin:0;background:#0b0f1a}
       th.className = "th"; th.alt = ""; th.loading = "lazy";
       th.src = ep.img || defaultCover;
       li.appendChild(th); li.appendChild(n); li.appendChild(t); li.appendChild(d);
+      var s = document.createElement("button");
+      s.className = "shr";
+      s.title = "Share this episode";
+      s.setAttribute("aria-label", "Share this episode");
+      s.innerHTML = SHARE_ICON;
+      s.onclick = (function (ep, btn) { return function (e) { e.stopPropagation(); shareEp(ep, btn); }; })(ep, s);
+      li.appendChild(s);
       if (ep.desc) {
         var a = document.createElement("button");
         a.className = "arw";
@@ -266,22 +319,20 @@ body{margin:0;background:#0b0f1a}
     for (var i = 0; i < items.length; i++) {
       var enc = items[i].getElementsByTagName("enclosure")[0];
       if (!enc) continue;
-      var title = tag(items[i], "title");
+      var title = tag(items[i], "title").trim();
       var m = title.match(/ALL\s*4\s*ONE\s*#?\s*(\d+)/i);   // real number is in the title
       var im = items[i].getElementsByTagName("itunes:image")[0];
       var dt = new Date(tag(items[i], "pubDate") || tag(items[i], "dc:date"));
       out.push({
         title: title,
+        link: tag(items[i], "link"),
         desc: clean(tag(items[i], "description"), title),
         url: enc.getAttribute("url"),
         img: im ? im.getAttribute("href") : "",
         num: m ? parseInt(m[1], 10) : (parseInt(tag(items[i], "itunes:episode"), 10) || 0),
-        ts: isNaN(dt) ? 0 : dt.getTime(),
         date: isNaN(dt) ? "" : dt.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
       });
     }
-    // newest first: by publication date, then by episode number
-    out.sort(function (a, b) { return (b.ts || 0) - (a.ts || 0) || b.num - a.num; });
     return { eps: out, cover: img ? img.getAttribute("href") : "" };
   }
 
@@ -300,7 +351,7 @@ body{margin:0;background:#0b0f1a}
         $("cover").src = defaultCover;
         if (SHOW_SOURCE) $("src").textContent = eps.length + " episodes";
         view = eps.slice();
-        opened = {};   // no episode unfolded at start
+        opened = { 0: true };
         render(true);
       })
       .catch(function (e) {
