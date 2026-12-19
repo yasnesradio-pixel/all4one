@@ -54,7 +54,7 @@ body{margin:0;background:#0b0f1a}
     '::-webkit-scrollbar-track{background:transparent}' +
     '::-webkit-scrollbar-thumb{background:' + ACCENT + ';border-radius:3px}' +
     '::-webkit-scrollbar-thumb:hover{background:' + ACCENT_H + '}' +
-    '.w{background:' + C.bg + ';color:' + C.text + ';font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:4px}' +
+    '.w{background:' + C.bg + ';color:' + C.text + ';font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:4px 4px 16px}' +
     '.player{display:flex;gap:18px;flex-wrap:wrap;background:' + C.card + ';border:1px solid ' + C.line + ';border-radius:10px;padding:18px}' +
     '.cover{width:150px;height:150px;border-radius:0;object-fit:cover;background:' + C.line + ';flex:none;transition:opacity .3s ease,transform .3s ease}' +
     '.cover.out{opacity:0}' +
@@ -363,12 +363,16 @@ body{margin:0;background:#0b0f1a}
 })();
 </script>
 <script>
-// Lets the page on your site resize this frame to fit the list (needed for "Show more").
+// Lets the page on your site resize this frame to fit the content (list, playlist, "Show more").
 function a4oSend() {
-  parent.postMessage({ a4oHeight: document.body.getBoundingClientRect().height }, "*");
+  var h = Math.ceil(Math.max(document.body.scrollHeight, document.body.getBoundingClientRect().height));
+  parent.postMessage({ a4oHeight: h }, "*");
 }
 if (window.ResizeObserver) new ResizeObserver(a4oSend).observe(document.body);
 window.addEventListener("load", a4oSend);
+window.addEventListener("resize", a4oSend);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(a4oSend);
+[300, 1000, 2500].forEach(function (t) { setTimeout(a4oSend, t); });   // after images and fonts settle
 </script>
 
 </body>
